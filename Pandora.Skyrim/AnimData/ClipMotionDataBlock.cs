@@ -124,17 +124,17 @@ namespace Pandora.Skyrim.AnimData
 		public override string ToString()
 		{
 			StringBuilder sb = new StringBuilder();
-			sb.AppendLine(ClipID)
-				.AppendLine(Duration.ToString())
-				.AppendLine(Translations.Count.ToString());
+			sb.AppendCrlfLine(ClipID)
+				.AppendCrlfLine(Duration.ToString())
+				.AppendCrlfLine(Translations.Count.ToString());
 			if (Translations.Count > 0)
 			{
-				sb.AppendLine(string.Join("\r\n", Translations));
+				sb.AppendCrlfLine(string.Join("\r\n", Translations));
 			}
-			sb.AppendLine(Rotations.Count.ToString());
+			sb.AppendCrlfLine(Rotations.Count.ToString());
 			if (Rotations.Count > 0)
 			{
-				sb.AppendLine(string.Join("\r\n", Rotations));
+				sb.AppendCrlfLine(string.Join("\r\n", Rotations));
 			}
 			return sb.ToString();
 		}

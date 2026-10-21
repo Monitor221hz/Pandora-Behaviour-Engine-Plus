@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Pandora.API.Patch.Skyrim64;
 using Pandora.API.Patch.Skyrim64.AnimData;
+using Pandora.Core.Extensions;
 using Pandora.Core.Paths.Abstractions;
 
 namespace Pandora.Skyrim.AnimData;
@@ -274,12 +275,12 @@ public class AnimDataManager : IAnimDataManager
 					ProjectAnimData animData = AnimDataList[i];
 					var motionData = animData.BoundMotionDataProject;
 					var section = new StringBuilder();
-					section.AppendLine(animData.GetLineCount().ToString());
-					section.AppendLine(animData.ToString());
+					section.AppendCrlfLine(animData.GetLineCount().ToString());
+					section.AppendCrlfLine(animData.ToString());
 					if (motionData != null)
 					{
-						section.AppendLine(motionData.GetLineCount().ToString());
-						section.AppendLine(motionData.ToString());
+						section.AppendCrlfLine(motionData.GetLineCount().ToString());
+						section.AppendCrlfLine(motionData.ToString());
 					}
 					sections[i] = section.ToString();
 				}
@@ -288,6 +289,7 @@ public class AnimDataManager : IAnimDataManager
 			using (var writeStream = outputAnimDataSingleFile.Create())
 			using (var writer = new StreamWriter(writeStream))
 			{
+				writer.NewLine = StringBuilderExtensions.Crlf;
 				writer.WriteLine(_projectNames.Count);
 				Logger.Info($"Merging {_projectNames.Count} projects into OutputAnimData file");
 
