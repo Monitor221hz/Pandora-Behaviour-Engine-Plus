@@ -3,7 +3,7 @@ description: Build, test, and upload .NET project artifact with caching and setu
 
 inputs:
   dotnet-version:
-    description: ".NET SDK version (e.g. `9.0.x`)"
+    description: ".NET SDK version (e.g. `11.0.x`)"
     required: true
   configuration:
     description: "Build configuration (`Release` or `Debug`)"
@@ -12,7 +12,7 @@ inputs:
     description: "Path to the solution file. (e.g. `./Pandora+.slnx`)"
     required: true
   output-dir:
-    description: "Output directory path. (e.g. `./Pandora.Engine/bin/net10.0`)"
+    description: "Output directory path. (e.g. `./Pandora.Engine/bin/net11.0`)"
     required: true
 
 runs:

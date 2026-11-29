@@ -7,7 +7,7 @@ on:
       - "v*.*.*-beta*"
 
 env:
-  DOTNET_VERSION: "10.0.x"
+  DOTNET_VERSION: "11.0.x"
   PROFILE: Release # Release | Debug
   NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages # Since env cannot be specified in composite action, specify cache dir individually.
 
@@ -47,7 +47,7 @@ jobs:
         id: set_paths
         shell: pwsh
         run: |
-          $output_dir='${{ github.workspace }}/Pandora.Engine/bin/${{ env.PROFILE }}/net10.0'
+          $output_dir='${{ github.workspace }}/Pandora.Engine/bin/${{ env.PROFILE }}/net11.0'
           $zip_file_name='Pandora_Behaviour_Engine_${{ github.ref_name }}.zip'
           $zip_dir='${{ github.workspace }}/Output'
 
