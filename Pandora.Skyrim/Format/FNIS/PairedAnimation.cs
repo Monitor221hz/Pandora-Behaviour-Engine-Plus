@@ -20,7 +20,7 @@ public class PairedAnimation : BasicAnimation
 		variableIndex = 34, //bIsSynced
 		memberPath = "bIsActive0",
 	};
-
+	public float duration=0.0f;
 	public PairedAnimation(Match match)
 		: base(FNISAnimType.Paired, match) { }
 
@@ -29,9 +29,14 @@ public class PairedAnimation : BasicAnimation
 		FNISAnimFlags flags,
 		string graphEvent,
 		string animationFilePath,
-		List<string> animationObjectNames
+		List<string> animationObjectNames,
+		float animationDuration
 	)
-		: base(templateType, flags, graphEvent, animationFilePath, animationObjectNames) { }
+		: base(templateType, flags, graphEvent, animationFilePath, animationObjectNames) 
+	
+	{
+		duration = animationDuration;
+	}
 
 	public override void BuildAnimation(
 		DirectoryInfo templateFolder,
@@ -66,33 +71,36 @@ public class PairedAnimation : BasicAnimation
 
 		if (
 			!base.BuildBehavior(buildContext)
-			|| !project.TryLookupPackFile("1hm_behavior", out var targetPackFile)
+			|| !project.TryLookupPackFile("0_master", out var targetPackFile)
 			|| targetPackFile is not PackFileGraph graph
 		) //only supports humanoids as FNIS does
 		{
 			return false;
 		}
 
-		hkbClipGenerator victimClipGenerator = new()
+		hkbClipGenerator pairedClipGenerator = new()
 		{
 			name = "PairedAnimation",
 			animationName = AnimationFilePath,
+			animationBindingIndex = -1,
+			playbackSpeed = 1.0f,
+			enforcedDuration = duration
 		};
-
-		//hkbStateMachine victimBehaviorStateMachine = graph.GetPushedObjectAs<hkbStateMachine>(
-		//    "#2458"
-		//);
-
-		BSSynchronizedClipGenerator victimSyncClipGenerator = new()
+		
+		hkbStateMachine pairedBehaviorStateMachine = graph.GetPushedObjectAs<hkbStateMachine>(
+			"#0724"
+		);
+		
+		BSSynchronizedClipGenerator pairedSyncClipGenerator = new()
 		{
-			name = GraphEvent,
-			pClipGenerator = victimClipGenerator,
+			name = "pa_"+GraphEvent,
+			pClipGenerator = pairedClipGenerator,
 			SyncAnimPrefix = "2_",
 			bSyncClipIgnoreMarkPlacement = false,
 			fGetToMarkTime = 0.0f,
 			fMarkErrorThreshold = 0.1f,
 			bLeadCharacter = false,
-			bReorientSupportChar = false,
+			bReorientSupportChar = true,
 			bApplyMotionFromRoot = false,
 			sAnimationBindingIndex = -1,
 		};
@@ -104,10 +112,10 @@ public class PairedAnimation : BasicAnimation
 		hkbModifierGenerator modifierGenerator = new hkbModifierGenerator()
 		{
 			modifier = isActiveModifier,
-			generator = victimSyncClipGenerator,
+			generator = pairedSyncClipGenerator,
 		};
 
-		hkbStateMachineStateInfo furnitureGroupStateInfo = new()
+		hkbStateMachineStateInfo pairedGroupStateInfo = new()
 		{
 			name = uniqueStateInfoName,
 			generator = modifierGenerator,
@@ -115,7 +123,11 @@ public class PairedAnimation : BasicAnimation
 			// variableBindingSet = bindingSet,
 			//transitions = graph.GetPushedObjectAs<hkbStateMachineTransitionInfoArray>("#4005")
 		};
-		furnitureGroupStateInfo.SetDefault();
+		pairedGroupStateInfo.SetDefault();
+		lock (pairedBehaviorStateMachine.states)
+		{
+			pairedBehaviorStateMachine.states.Add(pairedGroupStateInfo);
+		}
 		return true;
 	}
 }

@@ -69,7 +69,8 @@ public class FNISAnimationFactory
 		FNISAnimFlags flags,
 		string graphEvent,
 		string animationFilePath,
-		List<string> animationObjectNames
+		List<string> animationObjectNames,
+		float animationDuration
 	)
 	{
 		switch (templateType)
@@ -88,7 +89,8 @@ public class FNISAnimationFactory
 					flags,
 					graphEvent,
 					animationFilePath,
-					animationObjectNames
+					animationObjectNames,
+					animationDuration
 				);
 			case FNISAnimType.Furniture:
 				return new FurnitureAnimation(
@@ -133,7 +135,8 @@ public class FNISAnimationFactory
 					flags,
 					graphEvent,
 					animationFilePath,
-					animationObjectNames
+					animationObjectNames,
+					animationDuration
 				);
 				prevAnimation.NextAnimation = animation;
 				return animation;
@@ -202,6 +205,7 @@ public class FNISAnimationFactory
 		}
 		int optionsOffset = 0;
 		FNISAnimFlags flags = animPreset.Flags;
+		float animationDuration = 0.0f;
 		if (args[1].Length > 0 && args[1][0] == '-')
 		{
 			string[] flagValues = args[1].Substring(1).Split(',');
@@ -211,7 +215,12 @@ public class FNISAnimationFactory
 				{
 					flags |= flag;
 				}
+				if (flagValue[0]=='D')
+				{
+					float.TryParse(flagValue.Substring(1), out animationDuration);
+				}
 			}
+			
 			optionsOffset = 1;
 		}
 		List<string> animObjectNames = [];
@@ -228,7 +237,8 @@ public class FNISAnimationFactory
 			flags,
 			args[1 + optionsOffset],
 			animationPath,
-			animObjectNames
+			animObjectNames,
+			animationDuration
 		);
 		_headAnimationStack.Push(animation);
 		//switch (animPreset.AnimationType)
