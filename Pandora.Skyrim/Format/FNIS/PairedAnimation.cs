@@ -79,9 +79,9 @@ public class PairedAnimation : BasicAnimation
 			animationName = AnimationFilePath,
 		};
 
-		hkbStateMachine victimBehaviorStateMachine = graph.GetPushedObjectAs<hkbStateMachine>(
-			"#2458"
-		);
+		//hkbStateMachine victimBehaviorStateMachine = graph.GetPushedObjectAs<hkbStateMachine>(
+		//    "#2458"
+		//);
 
 		BSSynchronizedClipGenerator victimSyncClipGenerator = new()
 		{
