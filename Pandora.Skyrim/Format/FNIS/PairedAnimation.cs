@@ -74,7 +74,7 @@ public class PairedAnimation : BasicAnimation
 			!base.BuildBehavior(buildContext)
 			|| !project.TryLookupPackFile("0_master", out var targetPackFile)
 			|| targetPackFile is not PackFileGraph graph
-		) //only supports humanoids as FNIS does
+		)
 		{
 			return false;
 		}
@@ -88,7 +88,6 @@ public class PairedAnimation : BasicAnimation
 				animationBindingIndex = -1,
 				playbackSpeed = 1.0f,
 				enforcedDuration = duration,
-				//triggers = new hkbClipTriggerArray() { triggers = [ new hkbClipTrigger() { acyclic = false, isAnnotation = false, relativeToEndOfClip = false, localTime = 0.0f, _event = new hkbEventProperty() { id = graph.AddDefaultEvent("pa_" + GraphEvent), payload = null } } ] }
 			};
 			hkbStateMachine pairedBehaviorStateMachine = graph.GetPushedObjectAs<hkbStateMachine>(
 				"#0724"
@@ -117,7 +116,6 @@ public class PairedAnimation : BasicAnimation
 				generator = pairedSyncClipGenerator,
 				stateId = stateId,
 				variableBindingSet = bindingSet,
-				//enterNotifyEvents = new hkbStateMachineEventPropertyArray() { events = [new hkbEventProperty() { id = eventIdTarget }] }
 			};
 			pairedGroupStateInfo.SetDefault();
 			lock (pairedBehaviorStateMachine.states)
@@ -153,8 +151,7 @@ public class PairedAnimation : BasicAnimation
 				animationName = AnimationFilePath,
 				animationBindingIndex = -1,
 				playbackSpeed = 1.0f,
-				enforcedDuration = duration,
-				//triggers = new hkbClipTriggerArray() { triggers = [ new hkbClipTrigger() { acyclic = false, isAnnotation = false, relativeToEndOfClip = false, localTime = 0.0f, _event = new hkbEventProperty() { id = graph.AddDefaultEvent("pa_" + GraphEvent), payload = null } } ] }
+				enforcedDuration = duration,				
 			};
 			hkbStateMachine pairedBehaviorStateMachine = graph.GetPushedObjectAs<hkbStateMachine>(
 				"#0724"
@@ -219,7 +216,7 @@ public class PairedAnimation : BasicAnimation
 		if (
 			!project.TryLookupPackFile("mt_behavior", out var mt_behavior_file)
 			|| mt_behavior_file is not PackFileGraph mt_graph
-		) //only supports humanoids as FNIS does
+		)
 		{
 			return false;
 		}
