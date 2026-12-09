@@ -7,6 +7,7 @@ using Pandora.Skyrim.AnimSetData;
 using Pandora.Skyrim.Hkx.Packfile;
 using System.Collections.Generic;
 using System.IO;
+using System.Numerics;
 using System.Text.RegularExpressions;
 
 namespace Pandora.Skyrim.Format.FNIS;
@@ -17,10 +18,10 @@ public class PairedAnimation : BasicAnimation
 	{
 		bindingType = 0,
 		bitIndex = -1,
-		variableIndex = 34, //bIsSynced
+		variableIndex = 51, //bIsSynced
 		memberPath = "bIsActive0",
 	};
-	public float duration=0.0f;
+	public float duration = 0.0f;
 	public PairedAnimation(Match match)
 		: base(FNISAnimType.Paired, match) { }
 
@@ -80,17 +81,18 @@ public class PairedAnimation : BasicAnimation
 
 		hkbClipGenerator pairedClipGenerator = new()
 		{
-			name = "PairedAnimation",
+			name = "pa_" + GraphEvent,
 			animationName = AnimationFilePath,
 			animationBindingIndex = -1,
 			playbackSpeed = 1.0f,
-			enforcedDuration = duration
+			enforcedDuration = duration,
+			//triggers = new hkbClipTriggerArray() { triggers = [ new hkbClipTrigger() { acyclic = false, isAnnotation = false, relativeToEndOfClip = false, localTime = 0.0f, _event = new hkbEventProperty() { id = graph.AddDefaultEvent("pa_" + GraphEvent), payload = null } } ] }
 		};
-		
 		hkbStateMachine pairedBehaviorStateMachine = graph.GetPushedObjectAs<hkbStateMachine>(
 			"#0724"
 		);
-		
+		string uniqueStateInfoName = $"{modInfo.Code}_{GraphEvent}_State";
+		int stateId = Hash;
 		BSSynchronizedClipGenerator pairedSyncClipGenerator = new()
 		{
 			name = "pa_"+GraphEvent,
@@ -105,28 +107,52 @@ public class PairedAnimation : BasicAnimation
 			sAnimationBindingIndex = -1,
 		};
 		hkbVariableBindingSet bindingSet = new() { bindings = [SyncedBinding] };
-		string uniqueStateInfoName = $"{modInfo.Code}_{GraphEvent}_State";
-		int stateId = Hash;
-		BSIsActiveModifier isActiveModifier = new BSIsActiveModifier() { enable = true };
 
-		hkbModifierGenerator modifierGenerator = new hkbModifierGenerator()
-		{
-			modifier = isActiveModifier,
-			generator = pairedSyncClipGenerator,
-		};
 
 		hkbStateMachineStateInfo pairedGroupStateInfo = new()
 		{
-			name = uniqueStateInfoName,
-			generator = modifierGenerator,
+			name = "pa_"+GraphEvent,
+			generator = pairedSyncClipGenerator,
 			stateId = stateId,
-			// variableBindingSet = bindingSet,
-			//transitions = graph.GetPushedObjectAs<hkbStateMachineTransitionInfoArray>("#4005")
+			variableBindingSet=bindingSet
 		};
 		pairedGroupStateInfo.SetDefault();
 		lock (pairedBehaviorStateMachine.states)
 		{
 			pairedBehaviorStateMachine.states.Add(pairedGroupStateInfo);
+		}
+		int eventId = graph.AddDefaultEvent("pa_" + GraphEvent);
+		lock (pairedBehaviorStateMachine.wildcardTransitions)
+		{
+			pairedBehaviorStateMachine.wildcardTransitions.transitions.Add(new hkbStateMachineTransitionInfo()
+			{
+				eventId = eventId,
+				toStateId = stateId,
+				flags = (short)(TransitionFlags.FLAG_DISABLE_CONDITION|TransitionFlags.FLAG_IS_GLOBAL_WILDCARD|TransitionFlags.FLAG_IS_LOCAL_WILDCARD),
+				triggerInterval = new hkbStateMachineTimeInterval()
+				{
+					enterEventId=-1,
+					exitEventId=-1
+				},
+				initiateInterval = new hkbStateMachineTimeInterval()
+				{
+					enterEventId = -1,
+					exitEventId = -1
+				}
+			});
+		}
+		
+
+		if (
+			!project.TryLookupPackFile("mt_behavior", out var mt_behavior_file)
+			|| mt_behavior_file is not PackFileGraph mt_graph
+		) //only supports humanoids as FNIS does
+		{
+			return false;
+		}
+		{
+			mt_graph.AddDefaultEvent("pa_" + GraphEvent);
+			mt_graph.AddDefaultEvent(GraphEvent);
 		}
 		return true;
 	}
