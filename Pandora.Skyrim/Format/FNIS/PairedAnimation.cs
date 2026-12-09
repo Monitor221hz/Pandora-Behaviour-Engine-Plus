@@ -16,10 +16,10 @@ public class PairedAnimation : BasicAnimation
 {
 	private static readonly hkbVariableBindingSetBinding SyncedBinding = new()
 	{
-		bindingType = 0,
+		bindingType = (sbyte)BindingType.BINDING_TYPE_VARIABLE,
 		bitIndex = -1,
 		variableIndex = 51, //bIsSynced
-		memberPath = "bIsActive0",
+		memberPath = "isActive",
 	};
 	public float duration = 0.0f;
 	public PairedAnimation(Match match)
@@ -78,69 +78,142 @@ public class PairedAnimation : BasicAnimation
 		{
 			return false;
 		}
-
-		hkbClipGenerator pairedClipGenerator = new()
-		{
-			name = "pa_" + GraphEvent,
-			animationName = AnimationFilePath,
-			animationBindingIndex = -1,
-			playbackSpeed = 1.0f,
-			enforcedDuration = duration,
-			//triggers = new hkbClipTriggerArray() { triggers = [ new hkbClipTrigger() { acyclic = false, isAnnotation = false, relativeToEndOfClip = false, localTime = 0.0f, _event = new hkbEventProperty() { id = graph.AddDefaultEvent("pa_" + GraphEvent), payload = null } } ] }
-		};
-		hkbStateMachine pairedBehaviorStateMachine = graph.GetPushedObjectAs<hkbStateMachine>(
-			"#0724"
-		);
-		string uniqueStateInfoName = $"{modInfo.Code}_{GraphEvent}_State";
-		int stateId = Hash;
-		BSSynchronizedClipGenerator pairedSyncClipGenerator = new()
-		{
-			name = "pa_"+GraphEvent,
-			pClipGenerator = pairedClipGenerator,
-			SyncAnimPrefix = "2_",
-			bSyncClipIgnoreMarkPlacement = false,
-			fGetToMarkTime = 0.0f,
-			fMarkErrorThreshold = 0.1f,
-			bLeadCharacter = false,
-			bReorientSupportChar = true,
-			bApplyMotionFromRoot = false,
-			sAnimationBindingIndex = -1,
-		};
-		hkbVariableBindingSet bindingSet = new() { bindings = [SyncedBinding] };
-
-
-		hkbStateMachineStateInfo pairedGroupStateInfo = new()
-		{
-			name = "pa_"+GraphEvent,
-			generator = pairedSyncClipGenerator,
-			stateId = stateId,
-			variableBindingSet=bindingSet
-		};
-		pairedGroupStateInfo.SetDefault();
-		lock (pairedBehaviorStateMachine.states)
-		{
-			pairedBehaviorStateMachine.states.Add(pairedGroupStateInfo);
-		}
 		int eventId = graph.AddDefaultEvent("pa_" + GraphEvent);
-		lock (pairedBehaviorStateMachine.wildcardTransitions)
+		int eventIdTarget = graph.AddDefaultEvent(GraphEvent);
 		{
-			pairedBehaviorStateMachine.wildcardTransitions.transitions.Add(new hkbStateMachineTransitionInfo()
+			hkbClipGenerator pairedClipGenerator = new()
 			{
-				eventId = eventId,
-				toStateId = stateId,
-				flags = (short)(TransitionFlags.FLAG_DISABLE_CONDITION|TransitionFlags.FLAG_IS_GLOBAL_WILDCARD|TransitionFlags.FLAG_IS_LOCAL_WILDCARD),
-				triggerInterval = new hkbStateMachineTimeInterval()
+				name = "pa_" + GraphEvent,
+				animationName = AnimationFilePath,
+				animationBindingIndex = -1,
+				playbackSpeed = 1.0f,
+				enforcedDuration = duration,
+				//triggers = new hkbClipTriggerArray() { triggers = [ new hkbClipTrigger() { acyclic = false, isAnnotation = false, relativeToEndOfClip = false, localTime = 0.0f, _event = new hkbEventProperty() { id = graph.AddDefaultEvent("pa_" + GraphEvent), payload = null } } ] }
+			};
+			hkbStateMachine pairedBehaviorStateMachine = graph.GetPushedObjectAs<hkbStateMachine>(
+				"#0724"
+			);
+			string uniqueStateInfoName = $"{modInfo.Code}_pa_{GraphEvent}_State";
+			int stateId = uniqueStateInfoName.GetHashCode()^Hash;
+			BSSynchronizedClipGenerator pairedSyncClipGenerator = new()
+			{
+				name = "pa_" + GraphEvent,
+				pClipGenerator = pairedClipGenerator,
+				SyncAnimPrefix = "2_",
+				bSyncClipIgnoreMarkPlacement = false,
+				fGetToMarkTime = 0.0f,
+				fMarkErrorThreshold = 0.1f,
+				bLeadCharacter = true,
+				bReorientSupportChar = true,
+				bApplyMotionFromRoot = false,
+				sAnimationBindingIndex = -1,
+			};
+			hkbVariableBindingSet bindingSet = new() { bindings = [SyncedBinding] };
+
+
+			hkbStateMachineStateInfo pairedGroupStateInfo = new()
+			{
+				name = "pa_" + GraphEvent,
+				generator = pairedSyncClipGenerator,
+				stateId = stateId,
+				variableBindingSet = bindingSet,
+				//enterNotifyEvents = new hkbStateMachineEventPropertyArray() { events = [new hkbEventProperty() { id = eventIdTarget }] }
+			};
+			pairedGroupStateInfo.SetDefault();
+			lock (pairedBehaviorStateMachine.states)
+			{
+				pairedBehaviorStateMachine.states.Add(pairedGroupStateInfo);
+			}
+			
+			lock (pairedBehaviorStateMachine.wildcardTransitions)
+			{
+				pairedBehaviorStateMachine.wildcardTransitions.transitions.Add(new hkbStateMachineTransitionInfo()
 				{
-					enterEventId=-1,
-					exitEventId=-1
-				},
-				initiateInterval = new hkbStateMachineTimeInterval()
-				{
-					enterEventId = -1,
-					exitEventId = -1
-				}
-			});
+					eventId = eventId,
+					toStateId = stateId,
+					flags = (short)(TransitionFlags.FLAG_DISABLE_CONDITION | TransitionFlags.FLAG_IS_GLOBAL_WILDCARD | TransitionFlags.FLAG_IS_LOCAL_WILDCARD),
+					triggerInterval = new hkbStateMachineTimeInterval()
+					{
+						enterEventId = -1,
+						exitEventId = -1
+					},
+					initiateInterval = new hkbStateMachineTimeInterval()
+					{
+						enterEventId = -1,
+						exitEventId = -1
+					}
+				});
+			}
 		}
+		{
+			
+			hkbClipGenerator pairedClipGenerator = new()
+			{
+				name = GraphEvent,
+				animationName = AnimationFilePath,
+				animationBindingIndex = -1,
+				playbackSpeed = 1.0f,
+				enforcedDuration = duration,
+				//triggers = new hkbClipTriggerArray() { triggers = [ new hkbClipTrigger() { acyclic = false, isAnnotation = false, relativeToEndOfClip = false, localTime = 0.0f, _event = new hkbEventProperty() { id = graph.AddDefaultEvent("pa_" + GraphEvent), payload = null } } ] }
+			};
+			hkbStateMachine pairedBehaviorStateMachine = graph.GetPushedObjectAs<hkbStateMachine>(
+				"#0724"
+			);
+			string uniqueStateInfoName = $"{modInfo.Code}_{GraphEvent}_State";
+			int stateId = uniqueStateInfoName.GetHashCode() ^ Hash;
+			BSSynchronizedClipGenerator pairedSyncClipGenerator = new()
+			{
+				name = GraphEvent,
+				pClipGenerator = pairedClipGenerator,
+				SyncAnimPrefix = "\u2400",
+				bSyncClipIgnoreMarkPlacement = false,
+				fGetToMarkTime = 0.0f,
+				fMarkErrorThreshold = 0.1f,
+				bLeadCharacter = false,
+				bReorientSupportChar = true,
+				bApplyMotionFromRoot = false,
+				sAnimationBindingIndex = -1,
+			};
+			hkbVariableBindingSet bindingSet = new() { bindings = [SyncedBinding] };
+
+
+			hkbStateMachineStateInfo pairedGroupStateInfo = new()
+			{
+				name = GraphEvent,
+				generator = pairedSyncClipGenerator,
+				stateId = stateId,
+				variableBindingSet = bindingSet,
+				
+				
+			};
+			pairedGroupStateInfo.SetDefault();
+			lock (pairedBehaviorStateMachine.states)
+			{
+				pairedBehaviorStateMachine.states.Add(pairedGroupStateInfo);
+			}
+			lock (pairedBehaviorStateMachine.wildcardTransitions)
+			{
+				pairedBehaviorStateMachine.wildcardTransitions.transitions.Add(new hkbStateMachineTransitionInfo()
+				{
+					eventId = eventIdTarget,
+					toStateId = stateId,
+					flags = (short)(TransitionFlags.FLAG_DISABLE_CONDITION | TransitionFlags.FLAG_IS_GLOBAL_WILDCARD | TransitionFlags.FLAG_IS_LOCAL_WILDCARD),
+					triggerInterval = new hkbStateMachineTimeInterval()
+					{
+						enterEventId = -1,
+						exitEventId = -1
+					},
+					initiateInterval = new hkbStateMachineTimeInterval()
+					{
+						enterEventId = -1,
+						exitEventId = -1
+					}
+				});
+			}
+		}
+
+		
+		
 		
 
 		if (
