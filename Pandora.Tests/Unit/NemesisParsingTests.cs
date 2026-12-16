@@ -19,6 +19,43 @@ namespace PandoraTests.Unit
 {
 	public class NemesisParsingTests
 	{
+		[Theory]
+		[InlineData("#3018", "#3108", true)]
+		[InlineData("#0225", "#0255", true)]
+		[InlineData("#0291", "#0290", true)]
+		[InlineData("#3108", "#3108", false)]
+		[InlineData("#sominr$71", "#4878", false)]
+		[InlineData("#4878", "#mod$71", false)]
+		[InlineData("#4878", null, false)]
+		public void NumericMismatch_OnlyFlagsDistinctNumericIds(string target, string? declared, bool expected)
+		{
+			Assert.Equal(expected, NemesisParser.HasNumericMismatch(target, declared));
+		}
+
+		[Theory]
+		[InlineData("#0225", true)]
+		[InlineData("#0255", false)]
+		public void ReplaceAttachedParameter_RequiresDestinationPath(string root, bool expected)
+		{
+			var map = new XMapElement(XElement.Parse(
+				"<hkobject name='#0225'><hkparam name='variableBindingSet'>null</hkparam></hkobject>"
+			));
+			map.MapSlice(map);
+			var file = Substitute.For<IPackFile>();
+			file.TryGetXMap("#0225", out Arg.Any<XMapElement?>()).Returns(call =>
+			{
+				call[1] = map;
+				return true;
+			});
+			var incoming = XElement.Parse("<hkparam name='variableBindingSet'>#new</hkparam>");
+			var source = new XElement("hkobject", incoming);
+			var change = new ReplaceElementChange("#0225", root + "/variableBindingSet", incoming);
+
+			Assert.Equal(expected, change.Apply(file));
+			Assert.Equal(expected ? "#new" : "null", map.Lookup("#0225/variableBindingSet").Value);
+			Assert.Same(source, incoming.Parent);
+		}
+
 		[Fact]
 		public void ParseReplaceEdit_WhenEditEmpty_OnlyThrowsException()
 		{

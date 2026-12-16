@@ -338,6 +338,27 @@ public class NemesisParser
 		return true;
 	}
 
+	internal static bool HasNumericMismatch(string target, string? declared)
+	{
+		static bool IsNumericId(string? id) =>
+			id is { Length: > 1 } && id[0] == '#' && id.AsSpan(1).IndexOfAnyExceptInRange('0', '9') < 0;
+
+		return target != declared && IsNumericId(target) && IsNumericId(declared);
+	}
+
+	private static string GetTargetName(FileInfo file, XElement element, IModInfo modInfo)
+	{
+		string target = Path.GetFileNameWithoutExtension(file.Name);
+		string? declared = element.Attribute("name")?.Value;
+		if (HasNumericMismatch(target, declared))
+		{
+			Logger.Warn(
+				$"Nemesis Parser > Mod \"{modInfo.Name}\" > File \"{file.FullName}\" > Filename targets {target} but XML declares {declared}. Keeping filename target."
+			);
+		}
+		return target;
+	}
+
 	public static PackFileChangeSet ParsePackFileChanges(
 		IPackFile packFile,
 		IModInfo modInfo,
@@ -363,12 +384,7 @@ public class NemesisParser
 				);
 				continue;
 			}
-			string nodeName = Path.GetFileNameWithoutExtension(editFile.Name);
-			// string? nodeName = element.FirstAttribute?.Value;
-			// if (nodeName == null)
-			// {
-			// 	continue;
-			// }
+			string nodeName = GetTargetName(editFile, element, modInfo);
 
 			nodes = lookup.MapFromElement(element);
 
@@ -411,12 +427,7 @@ public class NemesisParser
 				);
 				continue;
 			}
-			string nodeName = Path.GetFileNameWithoutExtension(editFile.Name);
-			// string? nodeName = element.FirstAttribute?.Value;
-			// if (nodeName == null)
-			// {
-			// 	continue;
-			// }
+			string nodeName = GetTargetName(editFile, element, modInfo);
 			
 			nodes = lookup.MapFromElement(element);
 
