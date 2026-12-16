@@ -346,6 +346,28 @@ public class NemesisParser
 		return target != declared && IsNumericId(target) && IsNumericId(declared);
 	}
 
+	// Nemesis patches can use "event" for the field HKX2E calls "contactEvent".
+	internal static void NormalizeContactEvent(XElement element)
+	{
+		if ((string?)element.Attribute("class") != "BSRagdollContactListenerModifier")
+			return;
+
+		XAttribute? legacy = null;
+		foreach (var field in element.Elements("hkparam"))
+		{
+			var name = field.Attribute("name");
+			if (name?.Value == "contactEvent")
+				return;
+			if (name?.Value == "event")
+			{
+				if (legacy != null)
+					return;
+				legacy = name;
+			}
+		}
+		legacy?.SetValue("contactEvent");
+	}
+
 	private static string GetTargetName(FileInfo file, XElement element, IModInfo modInfo)
 	{
 		string target = Path.GetFileNameWithoutExtension(file.Name);
@@ -384,6 +406,7 @@ public class NemesisParser
 				);
 				continue;
 			}
+			NormalizeContactEvent(element);
 			string nodeName = GetTargetName(editFile, element, modInfo);
 
 			nodes = lookup.MapFromElement(element);
@@ -427,6 +450,7 @@ public class NemesisParser
 				);
 				continue;
 			}
+			NormalizeContactEvent(element);
 			string nodeName = GetTargetName(editFile, element, modInfo);
 			
 			nodes = lookup.MapFromElement(element);

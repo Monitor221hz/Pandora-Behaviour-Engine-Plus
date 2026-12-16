@@ -15,7 +15,6 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Threading;
 using System.Threading.Tasks;
 
 namespace Pandora.Skyrim.Format.FNIS;
@@ -187,12 +186,6 @@ public class AltAnimToOarBuilder
 
 	private readonly string _outputRoot;
 
-	/// <summary>
-	/// Although this isn't actually necessary, we automatically decrement the priority to prevent duplicates
-	/// because some users are concerned about priority duplication warnings.
-	/// </summary>
-	private int _priorityCounter = int.MaxValue;
-
 	public AltAnimToOarBuilder(
 		ConcurrentBag<AlternateAnimation> alternateAnimations,
 		IEnginePathsFacade pathContext
@@ -211,7 +204,10 @@ public class AltAnimToOarBuilder
 	/// </summary>
 	public void Build()
 	{
-		foreach (var anim in _alternateAnimations)
+		int nextPriority = int.MaxValue - 1;
+		foreach (var anim in _alternateAnimations
+			.OrderBy(a => a.Prefix, StringComparer.Ordinal)
+			.ThenBy(a => a.AnimRoot, StringComparer.Ordinal))
 		{
 			var prefix = anim.Prefix; // e.g., `xpe`
 
@@ -242,6 +238,9 @@ public class AltAnimToOarBuilder
 				Directory.CreateDirectory(outNamespaceDir);
 				WriteNamespaceConfig(outNamespaceDir, modName);
 
+				// Reserve the range before dispatch so worker scheduling cannot reorder slots.
+				int firstPriority = nextPriority;
+				nextPriority = checked(nextPriority - set.Slots);
 				Parallel.ForEach(
 					Enumerable.Range(0, set.Slots),
 					slot =>
@@ -251,7 +250,7 @@ public class AltAnimToOarBuilder
 
 						Directory.CreateDirectory(outDir);
 
-						int priority = Interlocked.Decrement(ref _priorityCounter);
+						int priority = firstPriority - slot;
 
 						CopyAnimations(anim.AnimRoot, prefix, slot, groupDef, outDir);
 						WriteConfig(group, slot, baseValue, dirName, outDir, priority);

@@ -20,6 +20,27 @@ namespace PandoraTests.Unit
 	public class NemesisParsingTests
 	{
 		[Theory]
+		[InlineData("BSRagdollContactListenerModifier", null, "contactEvent")]
+		[InlineData("BSRagdollContactListenerModifier", "contactEvent", "event")]
+		[InlineData("BSRagdollContactListenerModifier", "event", "event")]
+		[InlineData("hkbEventDrivenModifier", null, "event")]
+		public void ContactEventAlias_OnlyChangesUnambiguousDirectField(
+			string type, string? other, string expected)
+		{
+			var root = XElement.Parse(
+				"<hkobject><hkparam name='event'><hkobject><hkparam name='event'/></hkobject></hkparam></hkobject>"
+			);
+			root.SetAttributeValue("class", type);
+			if (other != null)
+				root.Add(new XElement("hkparam", new XAttribute("name", other)));
+			NemesisParser.NormalizeContactEvent(root);
+			NemesisParser.NormalizeContactEvent(root);
+			var field = root.Element("hkparam")!;
+			Assert.Equal(expected, field.Attribute("name")!.Value);
+			Assert.Equal("event", field.Element("hkobject")!.Element("hkparam")!.Attribute("name")!.Value);
+		}
+
+		[Theory]
 		[InlineData("#3018", "#3108", true)]
 		[InlineData("#0225", "#0255", true)]
 		[InlineData("#0291", "#0290", true)]
