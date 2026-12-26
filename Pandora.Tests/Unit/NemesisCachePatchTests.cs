@@ -382,6 +382,62 @@ public class NemesisCachePatchTests : IDisposable
 		Assert.Equal(before + 1, horse.AnimSetsByName["FullCharacter.txt"].AnimInfos.Count);
 	}
 
+	[Fact]
+	public void ProjectListPathsMatchLoadedProjects()
+	{
+		var (anim, sets, projects) = LoadTemplates();
+		IProjectAnimSetData horse = sets.AnimSetDataMap["HorseProject"];
+		string root = Path.Combine(_output.FullName, "listed");
+		string header = Path.Combine(root, "animationsetdatasinglefile", "$header$");
+		Directory.CreateDirectory(header);
+		File.WriteAllLines(
+			Path.Combine(header, "$header$.txt"),
+			[@"HorseProjectData\HorseProject.txt", @"ChickenProjectData\ChickenProject.txt"]
+		);
+
+		new NemesisCachePatcher().Apply(Mod("listed", 0, root), anim, sets, projects);
+
+		Assert.Equal(["HorseProject", "ChickenProject"], sets.AnimSetDataMap.Keys);
+		Assert.Same(horse, sets.AnimSetDataMap["HorseProject"]);
+	}
+
+	[Fact]
+	public void NewSetProjectFilesAreFoundIgnoringCase()
+	{
+		var (anim, sets, projects) = LoadTemplates();
+		string root = Path.Combine(_output.FullName, "casing");
+		string cache = Path.Combine(root, "AnimationSetDataSingleFile");
+		string header = Path.Combine(cache, "$Header$");
+		string folder = Path.Combine(cache, "newprojectdata~newproject");
+		Directory.CreateDirectory(header);
+		Directory.CreateDirectory(folder);
+		File.WriteAllLines(
+			Path.Combine(header, "$Header$.txt"),
+			[@"NewProjectData\NewProject.txt"]
+		);
+		File.WriteAllLines(Path.Combine(folder, "$Header$.txt"), ["1", "FullCharacter.txt"]);
+		File.WriteAllLines(
+			Path.Combine(folder, "fullcharacter.txt"),
+			["V3", "0", "0", "0", "1", "1", "2", "7891816"]
+		);
+
+		new NemesisCachePatcher().Apply(Mod("casing", 0, root), anim, sets, projects);
+
+		IProjectAnimSetData added = sets.AnimSetDataMap["NewProject"];
+		Assert.Single(added.AnimSetsByName["FullCharacter.txt"].AnimInfos);
+	}
+
+	private (AnimDataManager, AnimSetDataManager, IProjectManager) LoadTemplates()
+	{
+		string template = Template("animationsetdatasinglefile.txt");
+		var projects = Substitute.For<IProjectManager>();
+		projects.TryGetProject(Arg.Any<string>(), out Arg.Any<IProject?>()).Returns(false);
+		projects.ActivePackFiles.Returns([]);
+		var sets = new AnimSetDataManager(Paths(Path.GetDirectoryName(template)!));
+		Assert.True(sets.SplitAnimSetDataSingleFile(projects));
+		return (LoadAnimData(Template("animationdatasinglefile.txt")), sets, projects);
+	}
+
 	private AnimDataManager LoadAnimData(string templatePath, string? outputFolder = null)
 	{
 		var manager = new AnimDataManager(
@@ -398,6 +454,7 @@ public class NemesisCachePatchTests : IDisposable
 		var paths = Substitute.For<IEnginePathsFacade>();
 		paths.TemplateFolder.Returns(new DirectoryInfo(templateFolder));
 		paths.OutputMeshesFolder.Returns(new DirectoryInfo(outputFolder ?? _output.FullName));
+		paths.GameDataFolder.Returns(_output);
 		return paths;
 	}
 

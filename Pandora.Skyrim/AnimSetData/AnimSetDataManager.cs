@@ -124,7 +124,7 @@ public class AnimSetDataManager : IAnimSetDataManager
 	{
 		_projectPaths.Add(projectPath);
 		AnimSetDataList.Add(animSetData);
-		AnimSetDataMap[Path.GetFileNameWithoutExtension(projectPath)] = animSetData;
+		AnimSetDataMap[GamePath.GetFileNameWithoutExtension(projectPath)] = animSetData;
 	}
 
 	internal void ReorderProjects(IReadOnlyList<string> projectPaths)
@@ -134,7 +134,7 @@ public class AnimSetDataManager : IAnimSetDataManager
 		);
 		for (int i = 0; i < _projectPaths.Count; i++)
 		{
-			string key = Path.GetFileNameWithoutExtension(_projectPaths[i]);
+			string key = GamePath.GetFileNameWithoutExtension(_projectPaths[i]);
 			if (!pending.TryGetValue(key, out Queue<IProjectAnimSetData>? queue))
 			{
 				queue = new Queue<IProjectAnimSetData>();
@@ -148,7 +148,7 @@ public class AnimSetDataManager : IAnimSetDataManager
 		AnimSetDataMap = [];
 		foreach (string projectPath in projectPaths)
 		{
-			string key = Path.GetFileNameWithoutExtension(projectPath);
+			string key = GamePath.GetFileNameWithoutExtension(projectPath);
 			if (
 				!pending.TryGetValue(key, out Queue<IProjectAnimSetData>? queue)
 				|| queue.Count == 0
