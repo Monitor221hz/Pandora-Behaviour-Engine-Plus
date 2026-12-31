@@ -328,6 +328,91 @@ public class NemesisCachePatchTests : IDisposable
 	}
 
 	[Fact]
+	public void LaterModHeaderKeepsEarlierNewProjects()
+	{
+		string template = Template("animationdatasinglefile.txt");
+		var anim = LoadAnimData(template);
+		var projects = Substitute.For<IProjectManager>();
+		projects.TryGetProject(Arg.Any<string>(), out Arg.Any<IProject?>()).Returns(false);
+		projects.ActivePackFiles.Returns([]);
+		var sets = new AnimSetDataManager(Paths(Path.GetDirectoryName(template)!));
+		Assert.True(sets.SplitAnimSetDataSingleFile(projects));
+
+		string first = NewCreatureMod("crabbb", "ADLTestMudcrabProject");
+		string second = NewCreatureMod("skeevv", "ADLTestSkeeverProject");
+
+		var patcher = new NemesisCachePatcher();
+		patcher.Apply(Mod("crabbb", 0, first), anim, sets, projects);
+		patcher.Apply(Mod("skeevv", 1, second), anim, sets, projects);
+
+		Assert.True(anim.IndexOfProject("ADLTestMudcrabProject") >= 0);
+		Assert.True(anim.IndexOfProject("ADLTestSkeeverProject") >= 0);
+		Assert.True(sets.AnimSetDataMap.ContainsKey("ADLTestMudcrabProject"));
+		Assert.True(sets.AnimSetDataMap.ContainsKey("ADLTestSkeeverProject"));
+	}
+
+	[Fact]
+	public void HeaderDeletionStillRemovesTheNamedProject()
+	{
+		string template = Template("animationdatasinglefile.txt");
+		var anim = LoadAnimData(template);
+		var projects = Substitute.For<IProjectManager>();
+		projects.TryGetProject(Arg.Any<string>(), out Arg.Any<IProject?>()).Returns(false);
+		projects.ActivePackFiles.Returns([]);
+		var sets = new AnimSetDataManager(Paths(Path.GetDirectoryName(template)!));
+		Assert.True(sets.SplitAnimSetDataSingleFile(projects));
+
+		string root = Path.Combine(_output.FullName, "delprj");
+		string animHeader = Path.Combine(root, "animationdatasinglefile", "$header$");
+		Directory.CreateDirectory(animHeader);
+		var animLines = new List<string>();
+		foreach (string name in ProjectNames(template))
+		{
+			if (name.Equals("HareProject.txt", StringComparison.OrdinalIgnoreCase))
+			{
+				animLines.Add("<!-- MOD_CODE ~delprj~ OPEN -->");
+				animLines.Add("//* delete this line *//");
+				animLines.Add("<!-- ORIGINAL -->");
+				animLines.Add(name);
+				animLines.Add("<!-- CLOSE -->");
+				continue;
+			}
+
+			animLines.Add(name);
+		}
+
+		File.WriteAllLines(Path.Combine(animHeader, "$header$.txt"), animLines);
+
+		string setTemplate = Template("animationsetdatasinglefile.txt");
+		string setHeader = Path.Combine(root, "animationsetdatasinglefile", "$header$");
+		Directory.CreateDirectory(setHeader);
+		var setLines = new List<string>();
+		foreach (string name in ProjectNames(setTemplate))
+		{
+			if (name.Equals("HareProjectData\\HareProject.txt", StringComparison.OrdinalIgnoreCase))
+			{
+				setLines.Add("<!-- MOD_CODE ~delprj~ OPEN -->");
+				setLines.Add("//* delete this line *//");
+				setLines.Add("<!-- ORIGINAL -->");
+				setLines.Add(name);
+				setLines.Add("<!-- CLOSE -->");
+				continue;
+			}
+
+			setLines.Add(name);
+		}
+
+		File.WriteAllLines(Path.Combine(setHeader, "$header$.txt"), setLines);
+
+		new NemesisCachePatcher().Apply(Mod("delprj", 0, root), anim, sets, projects);
+
+		Assert.True(anim.IndexOfProject("HareProject") < 0);
+		Assert.True(anim.IndexOfProject("ChickenProject") >= 0);
+		Assert.False(sets.AnimSetDataMap.ContainsKey("HareProject"));
+		Assert.True(sets.AnimSetDataMap.ContainsKey("ChickenProject"));
+	}
+
+	[Fact]
 	public void DummyCachePatchesAppearInMergedFiles()
 	{
 		string templateDir = Resources.TemplateDirectory.FullName;
@@ -429,6 +514,56 @@ public class NemesisCachePatchTests : IDisposable
 			[code, "1", "1", "1 0 0 0", "1", "1 0 0 0 1", ""]
 		);
 		return root;
+	}
+
+	private string NewCreatureMod(string modcode, string project)
+	{
+		string root = Path.Combine(_output.FullName, modcode);
+		string animRoot = Path.Combine(root, "animationdatasinglefile");
+		string animHeader = Path.Combine(animRoot, "$header$");
+		string animFolder = Path.Combine(animRoot, project);
+		Directory.CreateDirectory(animHeader);
+		Directory.CreateDirectory(animFolder);
+
+		var animLines = ProjectNames(Template("animationdatasinglefile.txt"));
+		animLines.Add($"<!-- MOD_CODE ~{modcode}~ OPEN -->");
+		animLines.Add($"{project}.txt");
+		animLines.Add("<!-- CLOSE -->");
+		File.WriteAllLines(Path.Combine(animHeader, "$header$.txt"), animLines);
+		File.WriteAllLines(Path.Combine(animFolder, "$header$.txt"), ["4", "1", "0", "1"]);
+		File.WriteAllLines(
+			Path.Combine(animFolder, "Idle.txt"),
+			["Idle", "0", "1", "0", "0", "0", ""]
+		);
+		File.WriteAllLines(
+			Path.Combine(animFolder, "0.txt"),
+			["0", "1", "1", "1 0 0 0", "1", "1 0 0 0 1", ""]
+		);
+		File.WriteAllLines(Path.Combine(animFolder, "$order$.txt"), ["Idle.txt", "0.txt"]);
+
+		string setRoot = Path.Combine(root, "animationsetdatasinglefile");
+		string setHeader = Path.Combine(setRoot, "$header$");
+		string setFolder = Path.Combine(setRoot, $"{project}Data~{project}");
+		Directory.CreateDirectory(setHeader);
+		Directory.CreateDirectory(setFolder);
+		var setLines = ProjectNames(Template("animationsetdatasinglefile.txt"));
+		setLines.Add($"<!-- MOD_CODE ~{modcode}~ OPEN -->");
+		setLines.Add($"{project}Data\\{project}.txt");
+		setLines.Add("<!-- CLOSE -->");
+		File.WriteAllLines(Path.Combine(setHeader, "$header$.txt"), setLines);
+		File.WriteAllLines(Path.Combine(setFolder, "$header$.txt"), ["1", "FullCharacter.txt"]);
+		File.WriteAllLines(
+			Path.Combine(setFolder, $"{modcode}$FullCharacter.txt"),
+			["V3", "0", "0", "0", "0"]
+		);
+		return root;
+	}
+
+	private static List<string> ProjectNames(string cachePath)
+	{
+		string[] lines = File.ReadAllLines(cachePath);
+		int count = int.Parse(lines[0]);
+		return lines.Skip(1).Take(count).ToList();
 	}
 
 	private string ModFolder(

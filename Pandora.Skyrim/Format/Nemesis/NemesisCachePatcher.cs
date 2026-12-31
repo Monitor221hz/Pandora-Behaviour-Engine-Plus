@@ -66,6 +66,7 @@ public sealed class NemesisCachePatcher
 	)
 	{
 		List<string>? projectList = null;
+		HashSet<string>? removedProjects = null;
 		foreach (DirectoryInfo folder in root.EnumerateDirectories())
 		{
 			if (folder.Name.Equals("$header$", StringComparison.OrdinalIgnoreCase))
@@ -73,9 +74,11 @@ public sealed class NemesisCachePatcher
 				FileInfo list = new(Path.Combine(folder.FullName, "$header$.txt"));
 				if (list.Exists)
 				{
-					projectList = Splice(File.ReadAllLines(list.FullName))
+					string[] raw = File.ReadAllLines(list.FullName);
+					projectList = Splice(raw)
 						.Where(line => line.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
 						.ToList();
+					removedProjects = RemovedProjects(raw, projectList);
 				}
 
 				continue;
@@ -96,7 +99,7 @@ public sealed class NemesisCachePatcher
 
 		if (projectList != null)
 		{
-			animData.ReorderProjects(projectList);
+			animData.ReorderProjects(projectList, removedProjects);
 		}
 	}
 
@@ -405,7 +408,9 @@ public sealed class NemesisCachePatcher
 			FileInfo list = new(Path.Combine(headerFolder.FullName, "$header$.txt"));
 			if (list.Exists)
 			{
-				List<string> projectList = ProjectKeys(File.ReadAllLines(list.FullName));
+				string[] raw = File.ReadAllLines(list.FullName);
+				List<string> projectList = ProjectKeys(raw);
+				HashSet<string> removedProjects = RemovedProjects(raw, projectList);
 				foreach (string projectPath in projectList)
 				{
 					string folderName = SetFolderName(projectPath);
@@ -436,7 +441,7 @@ public sealed class NemesisCachePatcher
 					used.Add(folder.Name);
 				}
 
-				manager.ReorderProjects(projectList);
+				manager.ReorderProjects(projectList, removedProjects);
 			}
 		}
 
@@ -1277,6 +1282,50 @@ public sealed class NemesisCachePatcher
 	private static bool IsAnimDataDirectory(DirectoryInfo directory) =>
 		directory.Name.StartsWith("animationdata", StringComparison.OrdinalIgnoreCase)
 		&& !IsAnimSetDirectory(directory);
+
+	private static HashSet<string> RemovedProjects(
+		IReadOnlyList<string> raw,
+		IReadOnlyList<string> kept
+	)
+	{
+		var keptStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		foreach (string key in kept)
+		{
+			keptStems.Add(Path.GetFileNameWithoutExtension(key));
+		}
+
+		var removed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		var cursor = new LineCursor(raw);
+		while (!cursor.End)
+		{
+			if (!cursor.IsOpen())
+			{
+				cursor.Take();
+				continue;
+			}
+
+			(_, List<string> original) = cursor.TakeBlock();
+			foreach (string line in original)
+			{
+				if (
+					!line.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)
+					&& !line.Contains('\\')
+					&& !line.Contains('/')
+				)
+				{
+					continue;
+				}
+
+				string stem = Path.GetFileNameWithoutExtension(line);
+				if (!keptStems.Contains(stem))
+				{
+					removed.Add(stem);
+				}
+			}
+		}
+
+		return removed;
+	}
 
 	private static List<string> Splice(IReadOnlyList<string> lines)
 	{
