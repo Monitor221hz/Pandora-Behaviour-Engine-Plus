@@ -125,8 +125,12 @@ public class AnimSetDataManager : IAnimSetDataManager
 		AnimSetDataMap[Path.GetFileNameWithoutExtension(projectPath)] = animSetData;
 	}
 
-	internal void ReorderProjects(IReadOnlyList<string> projectPaths)
+	internal void ReorderProjects(
+		IReadOnlyList<string> projectPaths,
+		IReadOnlyCollection<string>? removedProjects = null
+	)
 	{
+		var removed = new HashSet<string>(removedProjects ?? [], StringComparer.OrdinalIgnoreCase);
 		var pending = new Dictionary<string, Queue<IProjectAnimSetData>>(
 			StringComparer.OrdinalIgnoreCase
 		);
@@ -141,6 +145,7 @@ public class AnimSetDataManager : IAnimSetDataManager
 			queue.Enqueue(AnimSetDataList[i]);
 		}
 
+		var previousPaths = _projectPaths.ToList();
 		_projectPaths.Clear();
 		AnimSetDataList.Clear();
 		AnimSetDataMap = [];
@@ -158,6 +163,28 @@ public class AnimSetDataManager : IAnimSetDataManager
 			}
 			IProjectAnimSetData project = queue.Dequeue();
 			_projectPaths.Add(projectPath);
+			AnimSetDataList.Add(project);
+			AnimSetDataMap[key] = project;
+		}
+
+		foreach (string previousPath in previousPaths)
+		{
+			string key = Path.GetFileNameWithoutExtension(previousPath);
+			if (
+				!pending.TryGetValue(key, out Queue<IProjectAnimSetData>? queue)
+				|| queue.Count == 0
+			)
+			{
+				continue;
+			}
+
+			IProjectAnimSetData project = queue.Dequeue();
+			if (removed.Contains(key))
+			{
+				continue;
+			}
+
+			_projectPaths.Add(previousPath);
 			AnimSetDataList.Add(project);
 			AnimSetDataMap[key] = project;
 		}

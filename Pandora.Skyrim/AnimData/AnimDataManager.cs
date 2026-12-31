@@ -204,8 +204,12 @@ public class AnimDataManager : IAnimDataManager
 		}
 	}
 
-	internal void ReorderProjects(IReadOnlyList<string> projectFileNames)
+	internal void ReorderProjects(
+		IReadOnlyList<string> projectFileNames,
+		IReadOnlyCollection<string>? removedProjects = null
+	)
 	{
+		var removed = new HashSet<string>(removedProjects ?? [], StringComparer.OrdinalIgnoreCase);
 		var pending = new Dictionary<string, Queue<ProjectAnimData>>(
 			StringComparer.OrdinalIgnoreCase
 		);
@@ -219,6 +223,7 @@ public class AnimDataManager : IAnimDataManager
 			queue.Enqueue(AnimDataList[i]);
 		}
 
+		var previousNames = _projectNames.ToList();
 		var names = new List<string>(projectFileNames.Count);
 		var projects = new List<ProjectAnimData>(projectFileNames.Count);
 		foreach (string fileName in projectFileNames)
@@ -232,7 +237,7 @@ public class AnimDataManager : IAnimDataManager
 			}
 			ProjectAnimData project = queue.Dequeue();
 			string casing = stem;
-			foreach (string existing in _projectNames)
+			foreach (string existing in previousNames)
 			{
 				if (string.Equals(existing, stem, StringComparison.OrdinalIgnoreCase))
 				{
@@ -241,6 +246,23 @@ public class AnimDataManager : IAnimDataManager
 				}
 			}
 			names.Add(casing);
+			projects.Add(project);
+		}
+
+		foreach (string existing in previousNames)
+		{
+			if (!pending.TryGetValue(existing, out var queue) || queue.Count == 0)
+			{
+				continue;
+			}
+
+			ProjectAnimData project = queue.Dequeue();
+			if (removed.Contains(existing))
+			{
+				continue;
+			}
+
+			names.Add(existing);
 			projects.Add(project);
 		}
 
