@@ -2,6 +2,7 @@
 // Copyright (C) 2023-2026 Pandora Behaviour Engine Contributors
 
 using System.Text;
+using Pandora.Core.Paths.Extensions;
 
 namespace Pandora.Models.Patch.Skyrim64.Format.Nemesis;
 
@@ -16,15 +17,19 @@ public static class NemesisSetConditionFormatter
 
 	public static int ReformatMod(DirectoryInfo folder)
 	{
-		string root = Path.Combine(folder.FullName, "animationsetdatasinglefile");
-		if (!Directory.Exists(root))
+		DirectoryInfo root = folder.ResolveDirectory("animationsetdatasinglefile");
+		if (!root.Exists)
 		{
 			return 0;
 		}
 
 		int changed = 0;
 		foreach (
-			string file in Directory.EnumerateFiles(root, "*.txt", SearchOption.AllDirectories)
+			string file in Directory.EnumerateFiles(
+				root.FullName,
+				"*.txt",
+				SearchOption.AllDirectories
+			)
 		)
 		{
 			if (ReformatFile(file))

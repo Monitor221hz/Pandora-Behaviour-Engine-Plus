@@ -8,7 +8,9 @@ using NLog;
 using Pandora.API.Patch.Skyrim64;
 using Pandora.API.Patch.Skyrim64.AnimSetData;
 using Pandora.Core.Extensions;
+using Pandora.Core.Paths;
 using Pandora.Core.Paths.Abstractions;
+using Pandora.Core.Paths.Extensions;
 
 namespace Pandora.Skyrim.AnimSetData;
 
@@ -70,7 +72,7 @@ public class AnimSetDataManager : IAnimSetDataManager
 						AnimSetDataList.Add(animSetData);
 
 						IProject? activeProject = null;
-						var projectName = Path.GetFileNameWithoutExtension(_projectPaths[i]);
+						var projectName = GamePath.GetFileNameWithoutExtension(_projectPaths[i]);
 						if (projectManager.ProjectLoaded(projectName))
 						{
 							activeProject = projectManager.LookupProject(projectName);
@@ -122,7 +124,7 @@ public class AnimSetDataManager : IAnimSetDataManager
 	{
 		_projectPaths.Add(projectPath);
 		AnimSetDataList.Add(animSetData);
-		AnimSetDataMap[Path.GetFileNameWithoutExtension(projectPath)] = animSetData;
+		AnimSetDataMap[GamePath.GetFileNameWithoutExtension(projectPath)] = animSetData;
 	}
 
 	internal void ReorderProjects(
@@ -136,7 +138,7 @@ public class AnimSetDataManager : IAnimSetDataManager
 		);
 		for (int i = 0; i < _projectPaths.Count; i++)
 		{
-			string key = Path.GetFileNameWithoutExtension(_projectPaths[i]);
+			string key = GamePath.GetFileNameWithoutExtension(_projectPaths[i]);
 			if (!pending.TryGetValue(key, out Queue<IProjectAnimSetData>? queue))
 			{
 				queue = new Queue<IProjectAnimSetData>();
@@ -151,7 +153,7 @@ public class AnimSetDataManager : IAnimSetDataManager
 		AnimSetDataMap = [];
 		foreach (string projectPath in projectPaths)
 		{
-			string key = Path.GetFileNameWithoutExtension(projectPath);
+			string key = GamePath.GetFileNameWithoutExtension(projectPath);
 			if (
 				!pending.TryGetValue(key, out Queue<IProjectAnimSetData>? queue)
 				|| queue.Count == 0
@@ -194,8 +196,9 @@ public class AnimSetDataManager : IAnimSetDataManager
 	{
 		try
 		{
-			var outputAnimSetDataSingleFile = new FileInfo(
-				Path.Join(_pathContext.OutputMeshesFolder.FullName, ANIMSETDATA_FILENAME)
+			var outputAnimSetDataSingleFile = _pathContext.OutputMeshesFolder.ResolveOutputFile(
+				ANIMSETDATA_FILENAME,
+				_pathContext.GameDataFolder.ResolveDirectory(_pathContext.OutputMeshesFolder.Name)
 			);
 			if (
 				outputAnimSetDataSingleFile.Directory != null
@@ -209,6 +212,7 @@ public class AnimSetDataManager : IAnimSetDataManager
 			using (var writeStream = outputAnimSetDataSingleFile.Create())
 			using (var writer = new StreamWriter(writeStream))
 			{
+				writer.NewLine = StringBuilderExtensions.Crlf;
 				writer.WriteLine(_projectPaths.Count);
 				Logger.Info($"Merging {_projectPaths.Count} projects into OutputAnimSetData file");
 

@@ -11,6 +11,8 @@ using Pandora.API.Patch;
 using Pandora.API.Patch.Skyrim64;
 using Pandora.API.Patch.Skyrim64.AnimData;
 using Pandora.API.Patch.Skyrim64.AnimSetData;
+using Pandora.Core.Paths;
+using Pandora.Core.Paths.Extensions;
 using Pandora.Skyrim.AnimData;
 using Pandora.Skyrim.AnimSetData;
 
@@ -71,7 +73,7 @@ public sealed class NemesisCachePatcher
 		{
 			if (folder.Name.Equals("$header$", StringComparison.OrdinalIgnoreCase))
 			{
-				FileInfo list = new(Path.Combine(folder.FullName, "$header$.txt"));
+				FileInfo list = folder.ResolveFile("$header$.txt");
 				if (list.Exists)
 				{
 					string[] raw = File.ReadAllLines(list.FullName);
@@ -300,7 +302,7 @@ public sealed class NemesisCachePatcher
 
 	private static ProjectAnimData ReadNewProject(DirectoryInfo folder, AnimDataManager manager)
 	{
-		FileInfo headerFile = new(Path.Combine(folder.FullName, "$header$.txt"));
+		FileInfo headerFile = folder.ResolveFile("$header$.txt");
 		string[] headerLines = File.ReadAllLines(headerFile.FullName);
 		int cursor = 0;
 		if (
@@ -362,7 +364,7 @@ public sealed class NemesisCachePatcher
 
 	private static IEnumerable<PatchFile> Ordered(DirectoryInfo folder, List<PatchFile> files)
 	{
-		FileInfo order = new(Path.Combine(folder.FullName, "$order$.txt"));
+		FileInfo order = folder.ResolveFile("$order$.txt");
 		if (!order.Exists)
 		{
 			return files.Where(file =>
@@ -405,7 +407,7 @@ public sealed class NemesisCachePatcher
 		var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 		if (folders.TryGetValue("$header$", out DirectoryInfo? headerFolder))
 		{
-			FileInfo list = new(Path.Combine(headerFolder.FullName, "$header$.txt"));
+			FileInfo list = headerFolder.ResolveFile("$header$.txt");
 			if (list.Exists)
 			{
 				string[] raw = File.ReadAllLines(list.FullName);
@@ -415,7 +417,7 @@ public sealed class NemesisCachePatcher
 				{
 					string folderName = SetFolderName(projectPath);
 					folders.TryGetValue(folderName, out DirectoryInfo? folder);
-					string mapKey = Path.GetFileNameWithoutExtension(projectPath);
+					string mapKey = GamePath.GetFileNameWithoutExtension(projectPath);
 					if (
 						TryGetSetProject(manager, mapKey, out ProjectAnimSetData? existing)
 						&& existing != null
@@ -476,7 +478,7 @@ public sealed class NemesisCachePatcher
 	)
 	{
 		var consumed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-		FileInfo header = new(Path.Combine(folder.FullName, "$header$.txt"));
+		FileInfo header = folder.ResolveFile("$header$.txt");
 		if (header.Exists)
 		{
 			var names = new List<string>();
@@ -546,7 +548,7 @@ public sealed class NemesisCachePatcher
 
 	private static ProjectAnimSetData ReadNewSetProject(DirectoryInfo folder, string modcode)
 	{
-		FileInfo header = new(Path.Combine(folder.FullName, "$header$.txt"));
+		FileInfo header = folder.ResolveFile("$header$.txt");
 		List<string> names = SetNames(File.ReadAllLines(header.FullName));
 		var sets = new List<IAnimSet>(names.Count);
 		var map = new Dictionary<string, IAnimSet>(names.Count, StringComparer.OrdinalIgnoreCase);
@@ -666,14 +668,14 @@ public sealed class NemesisCachePatcher
 
 	private static FileInfo? ResolveSetFile(DirectoryInfo folder, string listedName, string modcode)
 	{
-		FileInfo exact = new(Path.Combine(folder.FullName, listedName));
+		FileInfo exact = folder.ResolveFile(listedName);
 		if (exact.Exists)
 		{
 			return exact;
 		}
 
 		string stem = Path.GetFileNameWithoutExtension(listedName);
-		FileInfo prefixed = new(Path.Combine(folder.FullName, $"{modcode}${stem}.txt"));
+		FileInfo prefixed = folder.ResolveFile($"{modcode}${stem}.txt");
 		return prefixed.Exists ? prefixed : null;
 	}
 
