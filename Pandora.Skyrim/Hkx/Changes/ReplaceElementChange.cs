@@ -30,7 +30,8 @@ public class ReplaceElementChange : IPackFileChange
 
 	public bool Apply(IPackFile packFile)
 	{
-		if (!packFile.TryGetXMap(Target, out var xmap))
+		// On a miss XML Cake returns the input, which may still have a source parent.
+		if (!packFile.TryGetXMap(Target, out var xmap) || !xmap.PathExists(Path))
 		{
 			return false;
 		}

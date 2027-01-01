@@ -19,6 +19,64 @@ namespace PandoraTests.Unit
 {
 	public class NemesisParsingTests
 	{
+		[Theory]
+		[InlineData("BSRagdollContactListenerModifier", null, "contactEvent")]
+		[InlineData("BSRagdollContactListenerModifier", "contactEvent", "event")]
+		[InlineData("BSRagdollContactListenerModifier", "event", "event")]
+		[InlineData("hkbEventDrivenModifier", null, "event")]
+		public void ContactEventAlias_OnlyChangesUnambiguousDirectField(
+			string type, string? other, string expected)
+		{
+			var root = XElement.Parse(
+				"<hkobject><hkparam name='event'><hkobject><hkparam name='event'/></hkobject></hkparam></hkobject>"
+			);
+			root.SetAttributeValue("class", type);
+			if (other != null)
+				root.Add(new XElement("hkparam", new XAttribute("name", other)));
+			NemesisParser.NormalizeContactEvent(root);
+			NemesisParser.NormalizeContactEvent(root);
+			var field = root.Element("hkparam")!;
+			Assert.Equal(expected, field.Attribute("name")!.Value);
+			Assert.Equal("event", field.Element("hkobject")!.Element("hkparam")!.Attribute("name")!.Value);
+		}
+
+		[Theory]
+		[InlineData("#3018", "#3108", true)]
+		[InlineData("#0225", "#0255", true)]
+		[InlineData("#0291", "#0290", true)]
+		[InlineData("#3108", "#3108", false)]
+		[InlineData("#sominr$71", "#4878", false)]
+		[InlineData("#4878", "#mod$71", false)]
+		[InlineData("#4878", null, false)]
+		public void NumericMismatch_OnlyFlagsDistinctNumericIds(string target, string? declared, bool expected)
+		{
+			Assert.Equal(expected, NemesisParser.HasNumericMismatch(target, declared));
+		}
+
+		[Theory]
+		[InlineData("#0225", true)]
+		[InlineData("#0255", false)]
+		public void ReplaceAttachedParameter_RequiresDestinationPath(string root, bool expected)
+		{
+			var map = new XMapElement(XElement.Parse(
+				"<hkobject name='#0225'><hkparam name='variableBindingSet'>null</hkparam></hkobject>"
+			));
+			map.MapSlice(map);
+			var file = Substitute.For<IPackFile>();
+			file.TryGetXMap("#0225", out Arg.Any<XMapElement?>()).Returns(call =>
+			{
+				call[1] = map;
+				return true;
+			});
+			var incoming = XElement.Parse("<hkparam name='variableBindingSet'>#new</hkparam>");
+			var source = new XElement("hkobject", incoming);
+			var change = new ReplaceElementChange("#0225", root + "/variableBindingSet", incoming);
+
+			Assert.Equal(expected, change.Apply(file));
+			Assert.Equal(expected ? "#new" : "null", map.Lookup("#0225/variableBindingSet").Value);
+			Assert.Same(source, incoming.Parent);
+		}
+
 		[Fact]
 		public void ParseReplaceEdit_WhenEditEmpty_OnlyThrowsException()
 		{
@@ -375,6 +433,73 @@ namespace PandoraTests.Unit
 			var lookup = Substitute.For<IXPathLookup>();
 			bool result = NemesisParser.MatchInsertPattern(nodeName, nodes, changeSet, lookup);
 			Assert.False(result);
+		}
+
+		[Fact]
+		public void MatchReplacePattern_WhenSameTokenReplacedTwiceInOneText_BothApply()
+		{
+			// Staff Blocking blockbehavior #0226: #0231 is replaced at its first and third occurrence only.
+			var edit = XElement.Parse(
+				"""
+				<hkobject name="#0226">
+					<hkparam name="generators" numelements="5">
+				<!-- MOD_CODE ~test~ OPEN -->
+						#test$2
+				<!-- ORIGINAL -->
+						#0231
+				<!-- CLOSE -->
+						#0239
+						#0231
+				<!-- MOD_CODE ~test~ OPEN -->
+						#test$2
+				<!-- ORIGINAL -->
+						#0231
+				<!-- CLOSE -->
+						#0227
+					</hkparam>
+				</hkobject>
+				"""
+			);
+			var lookup = new XPathLookup();
+			var changes = new List<IPackFileChange>();
+			IPackFileChangeOwner changeSet = Substitute.For<IPackFileChangeOwner>();
+			changeSet
+				.When(c => c.AddChange(Arg.Any<IPackFileChange>()))
+				.Do(c => changes.Add(c.Arg<IPackFileChange>()));
+			NemesisParser.MatchReplacePattern("#0226", lookup.MapFromElement(edit), changeSet, lookup);
+
+			// the parsed paths start at the node name, so the node sits under a root
+			XMapElement mapElement = new(
+				new XElement(
+					"root",
+					new XElement(
+						"hkobject",
+						new XAttribute("name", "#0226"),
+						new XElement(
+							"hkparam",
+							new XAttribute("name", "generators"),
+							new XAttribute("numelements", "5"),
+							new XText("#0231 #0239 #0231 #0231 #0227")
+						)
+					)
+				)
+			);
+			mapElement.MapAll();
+			var packFile = Substitute.For<IPackFile>();
+			packFile
+				.TryGetXMap(Arg.Any<string>(), out Arg.Any<XMapElement?>())
+				.Returns(s =>
+				{
+					s[1] = mapElement;
+					return true;
+				});
+
+			Assert.Equal(2, changes.Count);
+			Assert.All(changes, change => Assert.True(change.Apply(packFile)));
+			Assert.Equal(
+				"#test$2 #0239 #0231 #test$2 #0227",
+				mapElement.NavigateTo("#0226/generators").Value
+			);
 		}
 
 		[Fact]
